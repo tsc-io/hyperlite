@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.10.0 - unreleased
+## 2026.12.0 - 2026-12-21
 
 The first release.
 
