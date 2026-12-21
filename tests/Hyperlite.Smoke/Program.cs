@@ -223,8 +223,18 @@ internal static class Program
                         Check(count(new ScanSpec().AddColumn("b:q1")) == 1, "column b:q1 returns 1");
                         Check(count(new ScanSpec().AddColumn("b:^q")) == 2, "column b:^q returns 2");
                         Check(count(new ScanSpec("r1")) == 2, "row r1 returns 2");
-                        Check(count(new ScanSpec(new RowInterval("r2", "r4"))) == 3, "interval r2..r4 returns 3");
-                        Check(count(new ScanSpec(new RowInterval("r2", true, "r4", false))) == 2,
+                        // Without the generated row, which is random base85 and lies inside
+                        // r2..r4 when it starts with r2 or r3.
+                        Func<ScanSpec, int> countFixed = spec =>
+                        {
+                            using (var scanner = table.CreateScanner(spec))
+                            {
+                                return scanner.Count(c => c.Key.Row.Length < 20);
+                            }
+                        };
+
+                        Check(countFixed(new ScanSpec(new RowInterval("r2", "r4"))) == 3, "interval r2..r4 returns 3");
+                        Check(countFixed(new ScanSpec(new RowInterval("r2", true, "r4", false))) == 2,
                             "interval r2..<r4 returns 2");
 
                         // Anchored on the whole row shape: a generated row key is random
