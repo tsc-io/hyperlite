@@ -708,6 +708,43 @@ bool env::sys_exists(const char* name, int len, std::int64_t* rowid)
     return exists;
 }
 
+bool env::sys_table_options(std::int64_t id, bool& unique_rows, bool& no_cell_revisions)
+{
+    // as sys_create_table put them into the cell table's DDL, which unlike the table record
+    // nothing rewrites
+    const std::string name = format("t%lld", static_cast<long long>(id));
+    ::sqlite3_stmt* stmt =
+        acquire_stmt("SELECT sql FROM sqlite_master WHERE type='table' AND name=?;");
+    util::stmt_release release(this, stmt);
+
+    int st = ::sqlite3_bind_text(stmt, 1, name.c_str(), static_cast<int>(name.size()), nullptr);
+    HYPERLITE_SQLITE_VERIFY(st, db_, nullptr);
+
+    st = ::sqlite3_step(stmt);
+    if (st != SQLITE_ROW)
+    {
+        HYPERLITE_SQLITE_VERIFY(st, db_, nullptr);
+        return false;
+    }
+
+    // compared without blanks and case: sqlite keeps the DDL text as it was given, and ht4c
+    // created the cell tables of the databases it wrote
+    std::string sql;
+    for (auto psz = reinterpret_cast<const char*>(::sqlite3_column_text(stmt, 0)); psz && *psz;
+         ++psz)
+    {
+        const char c = *psz;
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
+        {
+            sql += c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        }
+    }
+
+    unique_rows = sql.find("RTEXTNOTNULLPRIMARYKEY") != std::string::npos;
+    no_cell_revisions = sql.find("UNIQUE(R,CF,CQ)") != std::string::npos;
+    return true;
+}
+
 bool env::sys_delete(const char* name, int len, std::int64_t* rowid)
 {
     if (!sys_exists(name, len, rowid))

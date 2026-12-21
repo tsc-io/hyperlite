@@ -144,6 +144,9 @@ public:
     bool sys_read(const char* name, int len, dynamic_buffer& buf, std::int64_t* rowid = nullptr);
     bool sys_exists(const char* name, int len, std::int64_t* rowid = nullptr);
     bool sys_delete(const char* name, int len, std::int64_t* rowid = nullptr);
+    /// The unique rows and no cell revisions options from the table's cell table, false if it
+    /// has none.
+    bool sys_table_options(std::int64_t id, bool& unique_rows, bool& no_cell_revisions);
 
     void sys_create_table(const char* name, int len, const void* value, int size, std::int64_t& id);
     bool sys_open_table(db::table* t, std::int64_t& id);

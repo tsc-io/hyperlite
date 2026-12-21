@@ -446,19 +446,21 @@ void name_space::alter_table(const std::string& name, const std::string& schema_
 
     util::tx tx(env_);
 
-    // the table as stored: its schema, and the options its cell table was created with
-    table current(shared_from_this(), name);
+    // the table as stored: its schema, and the options its cell table was created with, which
+    // are read by its id
     std::int64_t rowid = 0;
+    dynamic_buffer record;
     {
+        table probe(shared_from_this(), name);
         const char* key = nullptr;
-        const int len = current.to_key(key);
-        dynamic_buffer record;
+        const int len = probe.to_key(key);
         if (!env_->sys_read(key, len, record, &rowid) || !record.fill())
         {
             HYPERLITE_THROWF(error::TABLE_NOT_FOUND, "Table '%s' does not exist", name.c_str());
         }
-        current.from_record(record);
     }
+    table current(shared_from_this(), name, std::string(), rowid);
+    current.from_record(record);
 
     // carry the existing ids over, so a column family keeps its id across an alter
     const schema& existing = current.get_schema();
@@ -805,6 +807,13 @@ void table::from_record(dynamic_buffer& buf)
                 reinterpret_cast<const char*>(buf.base + schema_spec_.size() + 1));
             unique_rows_ = options.find("{UR}") != std::string::npos;
             no_cell_revisions_ = options.find("{NCR}") != std::string::npos;
+        }
+
+        // The cell table decides: ht4c rewrote the record with the options of the session
+        // altering the table. The record still carries them, for older versions.
+        if (id_)
+        {
+            env_->sys_table_options(id_, unique_rows_, no_cell_revisions_);
         }
     }
     else
