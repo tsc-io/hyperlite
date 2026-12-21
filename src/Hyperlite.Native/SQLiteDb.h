@@ -5,6 +5,7 @@
 //    character '0' followed by the full path, nul terminated. A namespace has a
 //    NULL value, a table's value is its schema xml (with ids) nul terminated,
 //    optionally followed by a nul terminated option string of {UR} and {NCR}.
+//    The options are still written, but read from the cell table's DDL.
 //  - Cells live in t<sys_db rowid> (r TEXT, cf INTEGER, cq TEXT, ts INTEGER,
 //    v BLOB). cf is the schema column family id.
 //  - ts is stored bitwise complemented for a time-order-asc family, so ascending

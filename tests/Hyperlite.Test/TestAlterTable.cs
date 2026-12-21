@@ -22,7 +22,8 @@
     ///     schema of whatever table was created under it next. A family changing its time order
     ///     kept its stored timestamps, which such a family stores complemented. And the altered
     ///     table record took its unique rows and no cell revisions options from the session
-    ///     altering it, rather than from the table.
+    ///     altering it, rather than from the table. ht4c did the same, so the options are read
+    ///     from the cell table, which a record damaged that way does not change.
     /// </remarks>
     [TestClass]
     public sealed class TestAlterTable
@@ -245,6 +246,33 @@
             this.WithNamespace(options, ns => ns.CreateTable("t", Schema("<ColumnFamily><Name>a</Name></ColumnFamily>")));
             CollectionAssert.AreEqual(new[] { "{UR}", "{NCR}" }, StoredOptions());
             this.WithNamespace(ns => ns.AlterTable("t", Schema(Altered)));
+            CollectionAssert.AreEqual(new[] { "{UR}", "{NCR}" }, StoredOptions());
+        }
+
+        [TestMethod]
+        public void AnAlterRepairsADamagedTableRecord()
+        {
+            var options = new Dictionary<string, object>
+            {
+                { Config.SQLiteUniqueRows, true },
+                { Config.SQLiteNoCellRevisions, true },
+            };
+
+            this.WithNamespace(options, ns => ns.CreateTable("t", Schema("<ColumnFamily><Name>a</Name></ColumnFamily>")));
+            CollectionAssert.AreEqual(new[] { "{UR}", "{NCR}" }, StoredOptions());
+
+            // The record as an alter in ht4c by a session without the options left it, while the
+            // cell table still has both. Of the same length, so it is patched in place.
+            var content = File.ReadAllBytes(Database);
+            var stored = Encoding.ASCII.GetString(content);
+            var at = stored.IndexOf("{UR}{NCR}", StringComparison.Ordinal);
+            Assert.IsTrue(at >= 0);
+            Assert.AreEqual(-1, stored.IndexOf("{UR}{NCR}", at + 1, StringComparison.Ordinal));
+            Encoding.ASCII.GetBytes("{xx}{xxx}").CopyTo(content, at);
+            File.WriteAllBytes(Database, content);
+            CollectionAssert.AreEqual(Array.Empty<string>(), StoredOptions());
+
+            this.WithNamespace(ns => ns.AlterTable("t", Schema("<ColumnFamily><Name>a</Name></ColumnFamily><ColumnFamily><Name>b</Name></ColumnFamily>")));
             CollectionAssert.AreEqual(new[] { "{UR}", "{NCR}" }, StoredOptions());
         }
 
